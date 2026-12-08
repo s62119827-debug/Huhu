@@ -1,5 +1,9 @@
 name: Render documentary
 
+# Upload ONLY two things to the repository:
+#   1) this file at  .github/workflows/render.yml
+#   2) "Documentary Render Kit.zip" in the main folder (do not unzip it)
+
 on:
   workflow_dispatch:
     inputs:
@@ -13,23 +17,41 @@ on:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
 
-      - name: Find the project folder (works if you uploaded it inside a subfolder)
+      - name: Find or unpack the render kit
         run: |
           F=$(find . -name make.js -not -path '*/node_modules/*' | head -n 1)
-          test -n "$F" || { echo "make.js not found - upload all files from the kit"; exit 1; }
-          echo "PROJ=$(dirname "$F")" >> "$GITHUB_ENV"
-          echo "Project folder: $(dirname "$F")"
+          if [ -z "$F" ]; then
+            Z=$(find . -maxdepth 2 -iname '*.zip' | head -n 1)
+            if [ -z "$Z" ]; then
+              echo "::error::No render kit found. Upload 'Documentary Render Kit.zip' to the main folder of this repository."
+              exit 1
+            fi
+            echo "Unpacking $Z"
+            mkdir -p /tmp/kit
+            unzip -q -o "$Z" -d /tmp/kit
+            F=$(find /tmp/kit -name make.js -not -path '*/node_modules/*' | head -n 1)
+          fi
+          if [ -z "$F" ]; then
+            echo "::error::make.js is not inside the zip. Re-download the kit and upload it again."
+            exit 1
+          fi
+          D=$(cd "$(dirname "$F")" && pwd)
+          echo "PROJ=$D" >> "$GITHUB_ENV"
+          echo "Project folder: $D"
+          ls "$D"
 
       - uses: actions/setup-node@v4
         with:
           node-version: 20
 
       - name: Install ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: |
+          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          ffmpeg -version | head -n 1
 
       - name: Install fonts (Anton, Comic Relief)
         run: |
@@ -54,5 +76,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: documentary
-          path: ${{ env.PROJ }}/out/final.mp4
+          path: |
+            ${{ env.PROJ }}/out/final_captions.mp4
+            ${{ env.PROJ }}/out/final.mp4
+            ${{ env.PROJ }}/out/captions.srt
+            ${{ env.PROJ }}/out/captions.vtt
           retention-days: 14
