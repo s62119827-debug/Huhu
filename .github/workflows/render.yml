@@ -1,0 +1,50 @@
+name: Render documentary
+
+on:
+  workflow_dispatch:
+    inputs:
+      width:
+        description: "Video width in pixels (1280 = 720p, 1920 = 1080p)"
+        default: "1280"
+      seconds:
+        description: "Seconds to render (526.104 = full film, use 10 for a quick test)"
+        default: "526.104"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Install fonts (Anton, Comic Relief)
+        run: |
+          mkdir -p ~/.fonts
+          B=https://raw.githubusercontent.com/google/fonts/main/ofl
+          curl -fsSL -o ~/.fonts/Anton-Regular.ttf       $B/anton/Anton-Regular.ttf
+          curl -fsSL -o ~/.fonts/ComicRelief-Regular.ttf $B/comicrelief/ComicRelief-Regular.ttf
+          curl -fsSL -o ~/.fonts/ComicRelief-Bold.ttf    $B/comicrelief/ComicRelief-Bold.ttf
+          fc-cache -f
+
+      - name: Install dependencies and Chromium
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+
+      - name: Render
+        run: node make.js "${{ inputs.width }}" "${{ inputs.seconds }}"
+
+      - name: Upload the film
+        uses: actions/upload-artifact@v4
+        with:
+          name: documentary
+          path: out/final.mp4
+          retention-days: 14
