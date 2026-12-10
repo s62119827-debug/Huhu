@@ -1,84 +1,25 @@
-name: Render documentary
-
-# Upload ONLY two things to the repository:
-#   1) this file at  .github/workflows/render.yml
-#   2) "Documentary Render Kit.zip" in the main folder (do not unzip it)
-
+name: Render Gate 5a 9x16 Sheet
 on:
   workflow_dispatch:
-    inputs:
-      width:
-        description: "Video width in pixels (1920 = 1080p full quality, 1280 = 720p)"
-        default: "1920"
-      seconds:
-        description: "Seconds to render (526.104 = full film, use 10 for a quick test)"
-        default: "526.104"
-
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
-
-      - name: Find or unpack the render kit
-        run: |
-          F=$(find . -name make.js -not -path '*/node_modules/*' | head -n 1)
-          if [ -z "$F" ]; then
-            Z=$(find . -maxdepth 2 -iname '*.zip' | head -n 1)
-            if [ -z "$Z" ]; then
-              echo "::error::No render kit found. Upload 'Documentary Render Kit.zip' to the main folder of this repository."
-              exit 1
-            fi
-            echo "Unpacking $Z"
-            mkdir -p /tmp/kit
-            unzip -q -o "$Z" -d /tmp/kit
-            F=$(find /tmp/kit -name make.js -not -path '*/node_modules/*' | head -n 1)
-          fi
-          if [ -z "$F" ]; then
-            echo "::error::make.js is not inside the zip. Re-download the kit and upload it again."
-            exit 1
-          fi
-          D=$(cd "$(dirname "$F")" && pwd)
-          echo "PROJ=$D" >> "$GITHUB_ENV"
-          echo "Project folder: $D"
-          ls "$D"
-
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-
-      - name: Install ffmpeg
+          node-version: "20"
+      - name: Unzip bundle
         run: |
-          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
-          ffmpeg -version | head -n 1
-
-      - name: Install fonts (Anton, Comic Relief)
-        run: |
-          mkdir -p ~/.fonts
-          B=https://raw.githubusercontent.com/google/fonts/main/ofl
-          curl -fsSL -o ~/.fonts/Anton-Regular.ttf       $B/anton/Anton-Regular.ttf
-          curl -fsSL -o ~/.fonts/ComicRelief-Regular.ttf $B/comicrelief/ComicRelief-Regular.ttf
-          curl -fsSL -o ~/.fonts/ComicRelief-Bold.ttf    $B/comicrelief/ComicRelief-Bold.ttf
-          fc-cache -f
-
-      - name: Install dependencies and Chromium
-        working-directory: ${{ env.PROJ }}
+          mkdir -p .gate5a_work
+          unzip -o rockefeller-gate5a-9x16-sheet-bundle.zip -d .gate5a_work
+      - name: Install and render
+        working-directory: .gate5a_work
         run: |
           npm install
-          npx playwright install --with-deps chromium
-
-      - name: Render
-        working-directory: ${{ env.PROJ }}
-        run: node make.js "${{ inputs.width }}" "${{ inputs.seconds }}"
-
-      - name: Upload the film
+          npm run render:sheet
+      - name: Upload sheet
         uses: actions/upload-artifact@v4
         with:
-          name: documentary
-          path: |
-            ${{ env.PROJ }}/out/final_captions.mp4
-            ${{ env.PROJ }}/out/final.mp4
-            ${{ env.PROJ }}/out/captions.srt
-            ${{ env.PROJ }}/out/captions.vtt
-          retention-days: 14
+          name: gate5a-character-sheet-9x16
+          path: .gate5a_work/out/gate5a-character-sheet-9x16.png
