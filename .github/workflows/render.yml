@@ -12,7 +12,10 @@ jobs:
       - name: Unzip bundle
         run: |
           mkdir -p .gate5a_work
-          unzip -o rockefeller-gate5a-9x16-sheet-bundle.zip -d .gate5a_work
+          ZIP_FILE=$(find . -maxdepth 3 -name "*rockefeller*gate5a*.zip" -o -name "*.zip" | head -n 1)
+          echo "Using zip: $ZIP_FILE"
+          test -n "$ZIP_FILE"
+          unzip -o "$ZIP_FILE" -d .gate5a_work
       - name: Install and render
         working-directory: .gate5a_work
         run: |
