@@ -1,28 +1,47 @@
-name: Render Gate 5a 9x16 Sheet
+name: Render Gate 5a Character Sheet
+
 on:
   workflow_dispatch:
+    inputs:
+      aspect:
+        description: "Aspect ratio (9x16 or 16x9)"
+        required: false
+        default: "9x16"
+
 jobs:
   render:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: "20"
+
       - name: Unzip bundle
         run: |
           mkdir -p .gate5a_work
-          ZIP_FILE=$(find . -maxdepth 3 -name "*rockefeller*gate5a*.zip" -o -name "*.zip" | head -n 1)
+          ZIP_FILE=$(find . -maxdepth 3 -name "*gate5a*.zip" -o -name "*.zip" | head -n 1)
           echo "Using zip: $ZIP_FILE"
           test -n "$ZIP_FILE"
           unzip -o "$ZIP_FILE" -d .gate5a_work
-      - name: Install and render
+
+      - name: Install dependencies and Chromium
         working-directory: .gate5a_work
         run: |
-          npm install
-          npm run render:sheet
+          npm ci --no-audit --no-fund || npm install
+          npx playwright install --with-deps chromium
+
+      - name: Render character sheet
+        working-directory: .gate5a_work
+        run: |
+          ASPECT="${{ github.event.inputs.aspect || '9x16' }}"
+          node render-sheet.js --aspect "$ASPECT"
+
       - name: Upload sheet
         uses: actions/upload-artifact@v4
         with:
-          name: gate5a-character-sheet-9x16
-          path: .gate5a_work/out/gate5a-character-sheet-9x16.png
+          name: gate5a-character-sheet-${{ github.event.inputs.aspect || '9x16' }}
+          path: .gate5a_work/out/character-sheet-*.png
